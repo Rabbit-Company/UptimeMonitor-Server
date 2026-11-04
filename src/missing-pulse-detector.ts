@@ -613,6 +613,8 @@ export class MissingPulseDetector {
 	 * Called when a pulse is received to track the most recent pulse time
 	 */
 	recordPulse(monitorId: string, timestamp: Date): void {
+		const previous = this.lastPulseTime.get(monitorId);
+		if (previous && previous.getTime() >= timestamp.getTime()) return;
 		this.lastPulseTime.set(monitorId, timestamp);
 	}
 

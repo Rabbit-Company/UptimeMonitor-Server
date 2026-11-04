@@ -122,12 +122,23 @@ export async function storePulse(
 
 	if (synthetic) return;
 
+	const monitor = cache.getMonitor(monitorId);
+	const prevStatus = cache.getStatus(monitorId);
+
+	// Late pulses (example a PulseMonitor replaying its backlog after a connectivity
+	// problem) are kept for history, but must not move the live state backwards.
+	if (prevStatus?.lastCheck && timestamp.getTime() < prevStatus.lastCheck.getTime()) return;
+
 	missingPulseDetector.recordPulse(monitorId, timestamp);
+
+	// A pulse that is already older than the monitor's interval does not prove the
+	// monitor is up right now: the detector would mark it down again on its next
+	// cycle, producing a recovered/down flap and a burst of notifications.
+	if (monitor && Date.now() - timestamp.getTime() > monitor.interval * 1000) return;
+
 	missingPulseDetector.resetMonitor(monitorId);
 
-	const monitor = cache.getMonitor(monitorId);
 	if (monitor) {
-		const prevStatus = cache.getStatus(monitorId);
 		const uptimes = uptimeUpdater.getUptimes(monitorId);
 
 		const statusData: StatusData = {

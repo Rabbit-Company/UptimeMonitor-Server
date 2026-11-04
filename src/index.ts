@@ -20,6 +20,7 @@ import { registerAdminAPI } from "./admin";
 import { registerPublicRoutes } from "./routes";
 import { statusUpdater } from "./status-updater";
 import { pulseBuffer } from "./pulse-buffer";
+import { pulseDeduplicator } from "./pulse-dedup";
 import { uptimeUpdater } from "./uptime-updater";
 import { maintenanceScheduler } from "./schedulers/maintenance";
 import { closeDatabase, initDatabase } from "./database";
@@ -294,12 +295,20 @@ app.websocket({
 				return;
 			}
 
-			try {
-				await storePulse(monitor.id, latency, startTime, false, customMetrics);
-			} catch (err: any) {
-				Logger.error("Storing pulse failed", { monitorId: monitor.id, "error.message": err?.message });
-				ws.send(JSON.stringify({ action: "error", message: "Failed to store pulse", timestamp: new Date().toISOString() }));
-				return;
+			// A PulseMonitor resends a pulse until it gets the "pushed" ack, so the same
+			// pulse can arrive more than once. Acknowledge duplicates without storing them.
+			const pulseId = typeof data?.pulseId === "string" && data.pulseId.length > 0 ? data.pulseId : null;
+			if (pulseId && pulseDeduplicator.has(monitor.id, pulseId)) {
+				Logger.debug("Duplicate pulse ignored", { monitorId: monitor.id, pulseId });
+			} else {
+				try {
+					await storePulse(monitor.id, latency, startTime, false, customMetrics);
+				} catch (err: any) {
+					Logger.error("Storing pulse failed", { monitorId: monitor.id, "error.message": err?.message });
+					ws.send(JSON.stringify({ action: "error", message: "Failed to store pulse", timestamp: new Date().toISOString() }));
+					return;
+				}
+				if (pulseId) pulseDeduplicator.add(monitor.id, pulseId);
 			}
 
 			ws.send(JSON.stringify({ action: "pushed", pulseId: data?.pulseId ?? null, monitorId: monitor.id, timestamp: new Date().toISOString() }));

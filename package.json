@@ -1,7 +1,7 @@
 {
 	"name": "uptimemonitor-server",
 	"module": "src/index.ts",
-	"version": "0.8.0",
+	"version": "0.8.1",
 	"type": "module",
 	"private": true,
 	"scripts": {
@@ -16,10 +16,10 @@
 		"typescript": "^7.0.2"
 	},
 	"dependencies": {
-		"@clickhouse/client": "^1.24.1",
-		"@rabbit-company/web": "^0.20.0",
-		"@rabbit-company/web-middleware": "^0.20.0",
-		"nodemailer": "^10.2.1",
+		"@clickhouse/client": "^1.25.0",
+		"@rabbit-company/web": "^0.21.0",
+		"@rabbit-company/web-middleware": "^0.21.0",
+		"nodemailer": "^10.3.1",
 		"smol-toml": "^1.9.1"
 	}
 }
